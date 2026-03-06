@@ -1,5 +1,6 @@
 ﻿using FDJWageringFeed.Domain;
 using FDJWageringFeed.Infrastructure.Repositories;
+using FDJWageringFeed.Infrastructure.WebSockets;
 using FDJWageringFeed.Options;
 using Microsoft.Extensions.Options;
 using System.Buffers;
@@ -11,15 +12,18 @@ namespace FDJWageringFeed.Feed;
 
 public class WageringFeedConsumer : BackgroundService
 {
+    private readonly IWebSocketClient _ws;
     private readonly IBetRepository _repo;
     private readonly WageringFeedOptions _options;
     private readonly ILogger<WageringFeedConsumer> _logger;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public WageringFeedConsumer(IBetRepository repo,
+    public WageringFeedConsumer(IWebSocketClient ws,
+                                IBetRepository repo,
                                 IOptions<WageringFeedOptions> options,
                                 ILogger<WageringFeedConsumer> logger)
     {
+        _ws = ws;
         _repo = repo;
         _options = options.Value;
         _logger = logger;
@@ -38,15 +42,17 @@ public class WageringFeedConsumer : BackgroundService
         {
             try
             {
-                using var ws = new ClientWebSocket();
+                //using var ws = new ClientWebSocket();
 
-                await ws.ConnectAsync(feedUri, stoppingToken);
+                //await ws.ConnectAsync(feedUri, stoppingToken);
+
+                await _ws.ConnectAsync(feedUri, stoppingToken);
 
                 _logger.LogInformation("Connected to wagering feed at {FeedUrl}", feedUri);
 
                 retry = 0;
 
-                await ConsumeFeed(ws, stoppingToken);
+                await ConsumeFeed(_ws, stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -68,14 +74,14 @@ public class WageringFeedConsumer : BackgroundService
     }
 
 
-    internal async Task ConsumeFeed(WebSocket ws, CancellationToken stoppingToken)
+    internal async Task ConsumeFeed(IWebSocketClient ws, CancellationToken stoppingToken)
     {
         var pool = ArrayPool<byte>.Shared;
 
         byte[] receiveBuffer = pool.Rent(4097);
         byte[] messageBuffer = pool.Rent(8192);
 
-        const int MaxMessageSize = 64 * 1024;
+        var maxMessageSize = _options.MaxMessageSize;
 
         try
         {
@@ -95,9 +101,9 @@ public class WageringFeedConsumer : BackgroundService
                         return;
                     }
 
-                    if (offset + result.Count > MaxMessageSize)
+                    if (offset + result.Count > maxMessageSize)
                     {
-                        throw new InvalidOperationException($"WebSocket message exceeded maximum size ({MaxMessageSize} bytes)");
+                        throw new InvalidOperationException($"WebSocket message exceeded maximum size ({maxMessageSize} bytes)");
                     }
 
                     if (offset + result.Count > messageBuffer.Length)

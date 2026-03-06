@@ -1,19 +1,21 @@
 ﻿using FDJWageringFeed.Domain;
 using FDJWageringFeed.Feed;
 using FDJWageringFeed.Infrastructure.Repositories;
+using FDJWageringFeed.Infrastructure.WebSockets;
 using FDJWageringFeed.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
+using System.Net.WebSockets;
+using System.Text;
 using System.Text.Json;
 using MSOptions = Microsoft.Extensions.Options.Options;
 
 namespace FDJWageringFeed.Tests;
 
-
-
 public class WageringFeedConsumerTests
 {
+    private readonly Mock<IWebSocketClient> _ws = new();
     private readonly Mock<IBetRepository> _repo = new();
     private readonly Mock<ILogger<WageringFeedConsumer>> _logger = new();
 
@@ -22,10 +24,31 @@ public class WageringFeedConsumerTests
         var options = MSOptions.Create(new WageringFeedOptions
         {
             WebSocketUrl = "ws://localhost",
-            CandidateId = "test"
+            CandidateId = "test",
+            MaxMessageSize = 65536
         });
 
-        return new WageringFeedConsumer(_repo.Object, options, _logger.Object);
+        return new WageringFeedConsumer(_ws.Object, _repo.Object, options, _logger.Object);
+    }
+
+    private void SetupWebSocketMessage(string json)
+    {
+        var data = Encoding.UTF8.GetBytes(json);
+
+        _ws.SetupSequence(x => x.State)
+           .Returns(WebSocketState.Open)
+           .Returns(WebSocketState.Closed);
+
+        _ws.Setup(x => x.ReceiveAsync(It.IsAny<ArraySegment<byte>>(), It.IsAny<CancellationToken>()))
+           .ReturnsAsync((ArraySegment<byte> buffer, CancellationToken _) =>
+           {
+               Array.Copy(data, buffer.Array!, data.Length);
+
+               return new WebSocketReceiveResult(
+                   data.Length,
+                   WebSocketMessageType.Text,
+                   true);
+           });
     }
 
     [Fact]
@@ -51,27 +74,24 @@ public class WageringFeedConsumerTests
 
         var json = JsonSerializer.Serialize(message);
 
-        var ws = new FakeWebSocket(json);
+        SetupWebSocketMessage(json);
 
-        await consumer.ConsumeFeed(ws, CancellationToken.None);
+        await consumer.ConsumeFeed(_ws.Object, CancellationToken.None);
 
         _repo.Verify(r => r.AddBet(It.IsAny<Bet>()), Times.Once);
     }
-
 
     [Fact]
     public async Task ConsumeFeed_ShouldIgnoreInvalidJson()
     {
         var consumer = CreateConsumer();
 
-        var ws = new FakeWebSocket("invalid-json");
+        SetupWebSocketMessage("invalid-json");
 
-        await consumer.ConsumeFeed(ws, CancellationToken.None);
+        await consumer.ConsumeFeed(_ws.Object, CancellationToken.None);
 
         _repo.Verify(r => r.AddBet(It.IsAny<Bet>()), Times.Never);
     }
-
-
 
     [Fact]
     public async Task ConsumeFeed_ShouldStop_WhenEndOfFeedReceived()
@@ -87,14 +107,12 @@ public class WageringFeedConsumerTests
 
         var json = JsonSerializer.Serialize(message);
 
-        var ws = new FakeWebSocket(json);
+        SetupWebSocketMessage(json);
 
-        await consumer.ConsumeFeed(ws, CancellationToken.None);
+        await consumer.ConsumeFeed(_ws.Object, CancellationToken.None);
 
         _repo.VerifyNoOtherCalls();
     }
-
-    
 
     [Fact]
     public async Task ConsumeFeed_ShouldIgnoreInvalidBetPayload()
@@ -102,16 +120,16 @@ public class WageringFeedConsumerTests
         var consumer = CreateConsumer();
 
         var message = """
-    {
-        "type":"BetPlaced",
-        "timestamp":"2024-01-01T00:00:00Z",
-        "payload":"invalid"
-    }
-    """;
+        {
+            "type":"BetPlaced",
+            "timestamp":"2024-01-01T00:00:00Z",
+            "payload":"invalid"
+        }
+        """;
 
-        var ws = new FakeWebSocket(message);
+        SetupWebSocketMessage(message);
 
-        await consumer.ConsumeFeed(ws, CancellationToken.None);
+        await consumer.ConsumeFeed(_ws.Object, CancellationToken.None);
 
         _repo.Verify(r => r.AddBet(It.IsAny<Bet>()), Times.Never);
     }

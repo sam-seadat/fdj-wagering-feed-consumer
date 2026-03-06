@@ -7,4 +7,6 @@ public class WageringFeedOptions
     public string WebSocketUrl { get; set; }
 
     public string CustomerApiUrl { get; set; }
+
+    public int MaxMessageSize { get; set; }
 }

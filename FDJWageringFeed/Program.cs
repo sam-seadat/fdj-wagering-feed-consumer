@@ -24,6 +24,7 @@
 
 using FDJWageringFeed.Feed;
 using FDJWageringFeed.Infrastructure.Repositories;
+using FDJWageringFeed.Infrastructure.WebSockets;
 using FDJWageringFeed.Options;
 using FDJWageringFeed.Services;
 using System.Net;
@@ -43,6 +44,8 @@ builder.Services.Configure<WageringFeedOptions>(
     builder.Configuration.GetSection("WageringFeed"));
 
 builder.Services.AddControllers();
+
+builder.Services.AddSingleton<IWebSocketClient, WebSocketClient>();
 
 var app = builder.Build();
 
