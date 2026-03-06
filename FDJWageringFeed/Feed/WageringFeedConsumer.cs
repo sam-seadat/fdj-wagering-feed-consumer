@@ -20,7 +20,7 @@ public class WageringFeedConsumer : BackgroundService
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public WageringFeedConsumer(IWebSocketClientFactory wsFactory,
-        //IWebSocketClient ws,
+                                //IWebSocketClient ws,
                                 IBetRepository repo,
                                 IOptions<WageringFeedOptions> options,
                                 ILogger<WageringFeedConsumer> logger)
@@ -35,7 +35,6 @@ public class WageringFeedConsumer : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var ws = _wsFactory.Create();
 
         _logger.LogInformation("Wagering feed consumer starting");
 
@@ -47,6 +46,8 @@ public class WageringFeedConsumer : BackgroundService
         {
             try
             {
+                var ws = _wsFactory.Create();
+
                 await ws.ConnectAsync(feedUri, stoppingToken);
 
                 _logger.LogInformation("Connected to wagering feed at {FeedUrl}", feedUri);
@@ -79,7 +80,7 @@ public class WageringFeedConsumer : BackgroundService
     {
         var pool = ArrayPool<byte>.Shared;
 
-        byte[] receiveBuffer = pool.Rent(4097);
+        byte[] receiveBuffer = pool.Rent(4096);
         byte[] messageBuffer = pool.Rent(8192);
 
         var maxMessageSize = _options.MaxMessageSize;
@@ -167,7 +168,7 @@ public class WageringFeedConsumer : BackgroundService
                                 break;
                             }
 
-                            _repo.AddBetAsync(bet);
+                            await _repo.AddBetAsync(bet);
                             break;
                         }
 
