@@ -167,7 +167,7 @@ public class WageringFeedConsumer : BackgroundService
                                 break;
                             }
 
-                            _repo.AddBet(bet);
+                            _repo.AddBetAsync(bet);
                             break;
                         }
 

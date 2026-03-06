@@ -85,7 +85,7 @@ public class WageringFeedConsumerTests
 
         await consumer.ConsumeFeed(_ws.Object, CancellationToken.None);
 
-        _repo.Verify(r => r.AddBet(It.IsAny<Bet>()), Times.Once);
+        _repo.Verify(r => r.AddBetAsync(It.IsAny<Bet>()), Times.Once);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class WageringFeedConsumerTests
 
         await consumer.ConsumeFeed(_ws.Object, CancellationToken.None);
 
-        _repo.Verify(r => r.AddBet(It.IsAny<Bet>()), Times.Never);
+        _repo.Verify(r => r.AddBetAsync(It.IsAny<Bet>()), Times.Never);
     }
 
     [Fact]
@@ -138,6 +138,6 @@ public class WageringFeedConsumerTests
 
         await consumer.ConsumeFeed(_ws.Object, CancellationToken.None);
 
-        _repo.Verify(r => r.AddBet(It.IsAny<Bet>()), Times.Never);
+        _repo.Verify(r => r.AddBetAsync(It.IsAny<Bet>()), Times.Never);
     }
 }

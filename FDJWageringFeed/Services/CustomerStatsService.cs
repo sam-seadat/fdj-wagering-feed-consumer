@@ -19,7 +19,10 @@ public class CustomerStatsService
         _logger = logger;
     }
 
-    public async Task<CustomerStatsDto> GetStats(int customerId, string candidateId)
+    public async Task<CustomerStatsDto> GetStatsAsync(
+            int customerId, 
+            //string candidateId,
+            CancellationToken cancellationToken)
     {
         _logger.LogDebug("Calculating stand-to-win total for customer {CustomerId}",customerId);
 
@@ -27,7 +30,7 @@ public class CustomerStatsService
 
         _logger.LogDebug("Fetching customer details for {CustomerId}",customerId);
 
-        var customer = await _client.GetCustomer(customerId);
+        var customer = await _client.GetCustomer(customerId, cancellationToken);
 
         if (customer == null)
         {

@@ -21,7 +21,7 @@ public class CustomerClient
         _logger = logger;
     }
 
-    public async Task<CustomerDto?> GetCustomer(int customerId)
+    public async Task<CustomerDto?> GetCustomer(int customerId, CancellationToken cancellationToken)
     {
         var requestUrl = $"{_options.CustomerApiUrl}?customerId={customerId}&candidateId={_options.CandidateId}";
 
@@ -29,7 +29,7 @@ public class CustomerClient
 
         try
         {
-            using var response = await _http.GetAsync(requestUrl);
+            using var response = await _http.GetAsync(requestUrl, cancellationToken);
 
             if (response.StatusCode == HttpStatusCode.NotFound)
             {

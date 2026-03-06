@@ -24,13 +24,13 @@ public class CustomerController : ControllerBase
     }
 
     [HttpGet("{customerId}/stats")]
-    public async Task<IActionResult> Get(int customerId)
+    public async Task<IActionResult> Get(int customerId, CancellationToken cancellationToken)
     {
         _logger.LogInformation("Customer stats requested for {CustomerId}", customerId);
 
         try
         {
-            var stats = await _service.GetStats(customerId, _options.CandidateId);
+            var stats = await _service.GetStatsAsync(customerId, cancellationToken);
 
             _logger.LogInformation("Customer stats returned for {CustomerId}",customerId);
             

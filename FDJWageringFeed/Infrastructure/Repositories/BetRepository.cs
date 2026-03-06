@@ -8,7 +8,7 @@ public class BetRepository : IBetRepository
     private readonly ConcurrentDictionary<int, ConcurrentBag<Bet>> _bets = new();
     private readonly ConcurrentDictionary<int, decimal> _customerTotals = new();
 
-    public void AddBet(Bet bet)
+    public Task AddBetAsync(Bet bet)
     {
         var bag = _bets.GetOrAdd(bet.CustomerId, _ => new ConcurrentBag<Bet>());
         bag.Add(bet);
@@ -20,6 +20,8 @@ public class BetRepository : IBetRepository
             standToWin,
             (_, current) => current + standToWin
         );
+
+        return Task.CompletedTask;
     }
 
     public IReadOnlyCollection<Bet> GetCustomerBets(int customerId)
