@@ -55,6 +55,11 @@ Example response:
 
 Some design choices made for this exercise:
 
+* **Encoding note - Using UTF8**
+The specification mentions using Encoding.Unicode when decoding WebSocket messages. 
+In practice the feed appears to send UTF-8 encoded JSON payloads, and decoding with Encoding.Unicode resulted in invalid JSON during testing. 
+For that reason the consumer decodes messages using UTF-8.
+
 * **Aggregation during ingestion**
   Customer totals are calculated when `BetPlaced` messages arrive so API queries remain **O(1)**.
 
