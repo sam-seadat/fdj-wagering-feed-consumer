@@ -50,6 +50,8 @@ public class WageringFeedConsumer : BackgroundService
             }
             catch (OperationCanceledException)
             {
+                _logger.LogInformation("Feed consumer shutting down");
+
                 break;
             }
             catch (Exception ex)
@@ -66,19 +68,20 @@ public class WageringFeedConsumer : BackgroundService
     }
 
 
-    private async Task ConsumeFeed(ClientWebSocket ws, CancellationToken stoppingToken)
+    internal async Task ConsumeFeed(WebSocket ws, CancellationToken stoppingToken)
     {
         var pool = ArrayPool<byte>.Shared;
 
         byte[] receiveBuffer = pool.Rent(4097);
         byte[] messageBuffer = pool.Rent(8192);
 
+        const int MaxMessageSize = 64 * 1024;
+
         try
         {
             while (!stoppingToken.IsCancellationRequested && ws.State == WebSocketState.Open)
             {
                 int offset = 0;
-
                 WebSocketReceiveResult result;
 
                 do
@@ -87,16 +90,22 @@ public class WageringFeedConsumer : BackgroundService
 
                     if (result.MessageType == WebSocketMessageType.Close)
                     {
+                        _logger.LogInformation("WebSocket close frame received");
                         await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closed by server", stoppingToken);
-
                         return;
                     }
 
-                    // Resize if messageBuffer is too small
+                    if (offset + result.Count > MaxMessageSize)
+                    {
+                        throw new InvalidOperationException($"WebSocket message exceeded maximum size ({MaxMessageSize} bytes)");
+                    }
+
                     if (offset + result.Count > messageBuffer.Length)
                     {
                         var newBuffer = pool.Rent(messageBuffer.Length * 2);
+
                         Buffer.BlockCopy(messageBuffer, 0, newBuffer, 0, offset);
+
                         pool.Return(messageBuffer);
                         messageBuffer = newBuffer;
                     }
@@ -108,7 +117,18 @@ public class WageringFeedConsumer : BackgroundService
                 } while (!result.EndOfMessage);
 
                 var reader = new Utf8JsonReader(messageBuffer.AsSpan(0, offset));
-                var message = JsonSerializer.Deserialize<BaseMessage>(ref reader, JsonOptions);
+
+                BaseMessage? message;
+
+                try
+                {
+                    message = JsonSerializer.Deserialize<BaseMessage>(ref reader, JsonOptions);
+                }
+                catch (JsonException ex)
+                {
+                    _logger.LogWarning(ex, "Failed to deserialize feed message");
+                    continue;
+                }
 
                 if (message == null)
                 {
@@ -118,25 +138,35 @@ public class WageringFeedConsumer : BackgroundService
 
                 _logger.LogDebug("Received message type {MessageType}", message.Type);
 
-                if (message.Type == MessageType.BetPlaced)
+                switch (message.Type)
                 {
-                    var bet = message.Payload.Deserialize<Bet>();
+                    case MessageType.BetPlaced:
+                        {
+                            Bet? bet;
 
-                    if (bet == null)
-                    {
-                        _logger.LogWarning("Failed to deserialize Bet payload at {Timestamp}", message.Timestamp);
-                    }
-                    else
-                    {
-                        _repo.AddBet(bet);
-                        //_logger.LogDebug("Bet ingested for customer {CustomerId}", bet.CustomerId);
-                    }
-                }
+                            try
+                            {
+                                bet = message.Payload.Deserialize<Bet>(JsonOptions);
+                            }
+                            catch (JsonException ex)
+                            {
+                                _logger.LogWarning(ex, "Failed to deserialize Bet payload at {Timestamp}", message.Timestamp);
+                                break;
+                            }
 
-                if (message.Type == MessageType.EndOfFeed)
-                {
-                    _logger.LogInformation("EndOfFeed message received. Closing WebSocket connection.");
-                    break;
+                            if (bet == null)
+                            {
+                                _logger.LogWarning("Bet payload was null at {Timestamp}", message.Timestamp);
+                                break;
+                            }
+
+                            _repo.AddBet(bet);
+                            break;
+                        }
+
+                    case MessageType.EndOfFeed:
+                        _logger.LogInformation("EndOfFeed message received. Closing WebSocket connection.");
+                        return;
                 }
             }
         }

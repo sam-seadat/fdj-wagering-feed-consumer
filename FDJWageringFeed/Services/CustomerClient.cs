@@ -23,8 +23,7 @@ public class CustomerClient
 
     public async Task<CustomerDto?> GetCustomer(int customerId)
     {
-        var requestUrl =
-            $"{_options.CustomerApiUrl}?customerId={customerId}&candidateId={_options.CandidateId}";
+        var requestUrl = $"{_options.CustomerApiUrl}?customerId={customerId}&candidateId={_options.CandidateId}";
 
         _logger.LogDebug("Calling Customer API for {CustomerId}", customerId);
 
