@@ -12,18 +12,21 @@ namespace FDJWageringFeed.Feed;
 
 public class WageringFeedConsumer : BackgroundService
 {
-    private readonly IWebSocketClient _ws;
+    //private readonly IWebSocketClient _ws;
+    private readonly IWebSocketClientFactory _wsFactory;
     private readonly IBetRepository _repo;
     private readonly WageringFeedOptions _options;
     private readonly ILogger<WageringFeedConsumer> _logger;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public WageringFeedConsumer(IWebSocketClient ws,
+    public WageringFeedConsumer(IWebSocketClientFactory wsFactory,
+        //IWebSocketClient ws,
                                 IBetRepository repo,
                                 IOptions<WageringFeedOptions> options,
                                 ILogger<WageringFeedConsumer> logger)
     {
-        _ws = ws;
+        //_ws = ws;
+        _wsFactory = wsFactory;
         _repo = repo;
         _options = options.Value;
         _logger = logger;
@@ -32,6 +35,8 @@ public class WageringFeedConsumer : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var ws = _wsFactory.Create();
+
         _logger.LogInformation("Wagering feed consumer starting");
 
         var feedUri = new Uri($"{_options.WebSocketUrl}?candidateId={_options.CandidateId}");
@@ -42,17 +47,13 @@ public class WageringFeedConsumer : BackgroundService
         {
             try
             {
-                //using var ws = new ClientWebSocket();
-
-                //await ws.ConnectAsync(feedUri, stoppingToken);
-
-                await _ws.ConnectAsync(feedUri, stoppingToken);
+                await ws.ConnectAsync(feedUri, stoppingToken);
 
                 _logger.LogInformation("Connected to wagering feed at {FeedUrl}", feedUri);
 
                 retry = 0;
 
-                await ConsumeFeed(_ws, stoppingToken);
+                await ConsumeFeed(ws, stoppingToken);
             }
             catch (OperationCanceledException)
             {

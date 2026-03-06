@@ -16,6 +16,7 @@ namespace FDJWageringFeed.Tests;
 public class WageringFeedConsumerTests
 {
     private readonly Mock<IWebSocketClient> _ws = new();
+    private readonly Mock<IWebSocketClientFactory> _wsFactory = new();
     private readonly Mock<IBetRepository> _repo = new();
     private readonly Mock<ILogger<WageringFeedConsumer>> _logger = new();
 
@@ -28,7 +29,13 @@ public class WageringFeedConsumerTests
             MaxMessageSize = 65536
         });
 
-        return new WageringFeedConsumer(_ws.Object, _repo.Object, options, _logger.Object);
+        _wsFactory.Setup(f => f.Create()).Returns(_ws.Object);
+
+        return new WageringFeedConsumer(
+            _wsFactory.Object,
+            _repo.Object,
+            options,
+            _logger.Object);
     }
 
     private void SetupWebSocketMessage(string json)

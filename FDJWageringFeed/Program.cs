@@ -47,6 +47,8 @@ builder.Services.AddControllers();
 
 builder.Services.AddSingleton<IWebSocketClient, WebSocketClient>();
 
+builder.Services.AddSingleton<IWebSocketClientFactory, WebSocketClientFactory>();
+
 var app = builder.Build();
 
 app.MapControllers();
